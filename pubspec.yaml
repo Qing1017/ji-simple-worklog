@@ -1,0 +1,40 @@
+name: ji_simple_worklog
+description: "极简记工时：纯本地的个人工时与收入记录。"
+publish_to: 'none'
+version: 1.3.56+103
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  drift: 2.28.2
+  sqlite3: ^2.6.0
+  sqlite3_flutter_libs: 0.5.38
+  path_provider: ^2.1.4
+  path: ^1.9.0
+  fl_chart: ^0.69.0
+  lunar: ^1.7.9
+  flutter_colorpicker: ^1.1.0
+  share_plus: ^13.3.1
+  csv: ^8.0.0
+  file_selector: ^1.1.0
+  webdav_client: ^1.2.2
+  flutter_secure_storage: ^11.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  drift_dev: 2.28.2
+  build_runner: ^2.4.13
+
+flutter:
+  uses-material-design: true
+dependency_overrides:
+  # path_provider_android 2.3.x 依赖 jni（需要 NDK 编译），2.2.23 仍是纯 Java 实现
+  path_provider_android: 2.2.23

@@ -1,0 +1,56 @@
+/// 完全透明的正圆玻璃球。
+///
+/// 只有一个 Container：1px 白边 + 单层内光影 + 一层被裁掉的月牙。
+/// 不再叠外阴影、内沿描边、色散副本——此前的「重影」就来自这些高光/描边叠加。
+class _TransparentGlassOrb extends StatelessWidget {
+  const _TransparentGlassOrb();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        // 唯一的一条边
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.80),
+          width: 1,
+        ),
+        // 单层内光影：左上纯白高光 → 中部透明 → 右下极淡灰内阴影
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            Colors.white.withValues(alpha: 0.90),
+            Colors.white.withValues(alpha: 0.08),
+            Colors.white.withValues(alpha: 0.00),
+            const Color(0xFF222B3A).withValues(alpha: 0.10),
+          ],
+          stops: const <double>[0.0, 0.24, 0.64, 1.0],
+        ),
+      ),
+      // 月牙必须裁在圆内，否则顶部会露出方形亮边
+      child: ClipOval(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: FractionallySizedBox(
+            widthFactor: 1,
+            heightFactor: 0.30,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    Colors.white.withValues(alpha: 0.50),
+                    Colors.white.withValues(alpha: 0.00),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
