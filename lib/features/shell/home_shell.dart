@@ -52,8 +52,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
   Widget build(BuildContext context) {
     final int index = ref.watch(navIndexProvider);
     final double safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-    // 悬浮胶囊离屏幕底部的距离：至少 20，避开 iOS 小白条 / 手势条
-    final double bottom = safeBottom + 14 < 20 ? 20 : safeBottom + 14;
+    // 悬浮胶囊离屏幕底部的距离：贴着手势条/小白条上方，尽量低
+    final double bottom = safeBottom + 6 < 12 ? 12 : safeBottom + 6;
 
     return Scaffold(
       // 背景图只在工时首页的日历卡片里出现；

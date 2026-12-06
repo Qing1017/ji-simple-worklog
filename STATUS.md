@@ -41,3 +41,9 @@ flutter build apk --release --verbose
 - 交付副本：workspace/极简记工时-1.0.0.apk、D:/dev/极简记工时-1.0.0.apk
 - package com.jijian.ji_simple_worklog，label 极简记工时，debug 签名（可安装测试）
 - 关键修复：仓库全换阿里云（android/settings.gradle.kts、android/build.gradle.kts、flutter_tools/gradle/settings.gradle.kts、sqlite3_flutter_libs 的 build.gradle）；drift 降 2.28.2 + sqlite3 2.9.4 避免 jni 的 NDK 依赖；path_provider_android 固定 2.2.23；安装 NDK r28c；关闭 lint（JDK17 跑 AGP9 lint 会 NoSuchMethodError List.removeLast）；暂时移除 home_widget（0.7.0 旧 AGP 脚本）。
+
+## 2026-12-06 出包规矩（重要，改流程前先读）
+- **成品只保留一份，位置固定为：`C:\Users\ing\Documents\deepseek-harness\default-workspace\极简记工时-<version>.apk`。**
+- **不要再往 `D:\dev` 复制成品。** `D:\dev` 自 2026-12-06 起只放工具链（flutter / android-sdk / jdk17 / gradle），不放 APK。旧的「workspace + D:/dev 双份」做法已废止——同日清理了 D 盘 70 个重复包（与工作区字节完全一致）与工作区 80 个历史版本。
+- 出包统一走 `ji_simple_worklog/tools/release_apk.sh`：构建 → 按 pubspec 版本号复制到工作区 → 若 `D:\dev` 出现同版本副本则自动删除并告警。
+- 需要留历史版本时，打包放进云盘/移动硬盘做异地备份，不要在本机堆第二份。
