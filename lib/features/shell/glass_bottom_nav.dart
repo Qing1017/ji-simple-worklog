@@ -164,7 +164,7 @@ class _GlassBottomNavState extends State<GlassBottomNav>
           child: ClipRRect(
             borderRadius: shape,
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
               child: Container(
                 height: widget.height,
                 decoration: BoxDecoration(
@@ -173,13 +173,13 @@ class _GlassBottomNavState extends State<GlassBottomNav>
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: <Color>[
-                      Colors.white.withValues(alpha: 0.62),
-                      Colors.white.withValues(alpha: 0.44),
+                      Colors.white.withValues(alpha: 0.26),
+                      Colors.white.withValues(alpha: 0.12),
                     ],
                   ),
                   borderRadius: shape,
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.72),
+                    color: Colors.white.withValues(alpha: 0.46),
                     width: 1,
                   ),
                 ),
