@@ -241,7 +241,11 @@ class WebDavBackupService {
     }
 
     final String json = utf8.decode(bytes);
-    return importBackupJson(_db, fileName: kWebDavBackupName, jsonText: json);
+    return importBackupJson(
+      _db,
+      fileName: kWebDavBackupName,
+      jsonText: json,
+    );
   }
 
   // -------------------------------------------------------------------------

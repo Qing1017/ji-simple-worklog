@@ -3,13 +3,15 @@ import 'dart:io';
 import 'dart:ui' show Rect;
 
 import 'package:csv/csv.dart';
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/date_x.dart';
 import '../../core/duration.dart';
 import '../../core/enums.dart';
+import '../../core/setting_keys.dart';
+import '../database/app_daos.dart';
 import '../database/app_database.dart';
 
 /// 备份文件格式版本。以后表结构变化时 +1，并在 [importBackupJson] 里做兼容。
@@ -23,19 +25,23 @@ class BackupFile {
   final int recordCount;
 }
 
-/// 导入结果：各表实际写入了多少行。
+/// 导入结果：各表实际新增了多少行，以及因重复被跳过了多少行。
 class ImportResult {
   const ImportResult({
     required this.salaries,
     required this.timeEntries,
     required this.adjustments,
     required this.projects,
+    this.skipped = 0,
   });
 
   final int salaries;
   final int timeEntries;
   final int adjustments;
   final int projects;
+
+  /// 按「内容相同」判定为已存在、没有重复插入的行数。
+  final int skipped;
 
   int get total => salaries + timeEntries + adjustments + projects;
 }
@@ -204,11 +210,20 @@ Future<ImportResult> importBackupJson(
   final List<dynamic> salaryRows = _asList(data['salaries'], 'salaries');
   final List<dynamic> entryRows = _asList(data['timeEntries'], 'timeEntries');
   final List<dynamic> allowanceRows = _asList(data['allowances'], 'allowances');
-  final List<dynamic> settingRows = _asList(data['settings'], 'settings');
 
-  return db.transaction<ImportResult>(() async {
-    // ---- 1. 项目：先插，建立映射 -------------------------------------------
+  final ImportResult result = await db.transaction<ImportResult>(() async {
+    int skipped = 0;
+    int addedSalaries = 0;
+    int addedEntries = 0;
+    int addedAdjustments = 0;
+    int addedProjects = 0;
+
+    // ---- 1. 项目：同名复用 ------------------------------------------------
     final Map<int, int> projectIdMap = <int, int>{};
+    final Map<String, int> projectByName = <String, int>{};
+    for (final Project p in await db.select(db.projects).get()) {
+      projectByName[p.name] = p.id;
+    }
     for (final dynamic raw in projectRows) {
       final Map<String, dynamic> row = _asMap(
         raw,
@@ -218,36 +233,54 @@ Future<ImportResult> importBackupJson(
       final int oldId = _asInt(row['id'], 'project.id');
       final String name = _asString(row['name'], 'project.name');
 
-      final int newId = await db
-          .into(db.projects)
-          .insert(
+      final int? existingId = projectByName[name];
+      if (existingId != null) {
+        projectIdMap[oldId] = existingId;
+        continue;
+      }
+
+      final int newId = await db.into(db.projects).insert(
             ProjectsCompanion.insert(
               name: name,
-              // 导入时一律不是“当前项目”，避免唯一索引冲突
               isCurrent: const Value<bool>(false),
-              // 记录数交给触发器按实际导入的工时重算
               recordCount: const Value<int>(0),
             ),
           );
+      projectByName[name] = newId;
       projectIdMap[oldId] = newId;
+      addedProjects++;
     }
 
-    // ---- 2. 薪水：先剥离 id / baseSalaryId，插完再补外键 -------------------
+    // ---- 2. 薪水：名称 + 计薪方式 + 费率 相同则复用 ------------------------
     final Map<int, int> salaryIdMap = <int, int>{};
     final Map<int, int> pendingBase = <int, int>{};
+    final Map<String, int> salaryByKey = <String, int>{};
+    String salaryKey(String name, SalaryType type, double rate) =>
+        '${name.trim()}|${type.name}|${rate.toStringAsFixed(4)}';
+
+    for (final Salary salary in await db.select(db.salaries).get()) {
+      salaryByKey[salaryKey(salary.name, salary.type, salary.rate)] = salary.id;
+    }
 
     for (final dynamic raw in salaryRows) {
       final Map<String, dynamic> row = _asMap(raw, 'salary', allowNull: false)!;
       final int oldId = _asInt(row['id'], 'salary.id');
       final int? oldBase = _asIntOrNull(row['baseSalaryId']);
+      final String name = _asString(row['name'], 'salary.name');
+      final SalaryType type = _salaryType(row['type']);
+      final double rate = _asDouble(row['rate'], 'salary.rate');
 
-      final int newId = await db
-          .into(db.salaries)
-          .insert(
+      final int? existingId = salaryByKey[salaryKey(name, type, rate)];
+      if (existingId != null) {
+        salaryIdMap[oldId] = existingId;
+        continue;
+      }
+
+      final int newId = await db.into(db.salaries).insert(
             SalariesCompanion.insert(
-              name: _asString(row['name'], 'salary.name'),
-              type: _salaryType(row['type']),
-              rate: _asDouble(row['rate'], 'salary.rate'),
+              name: name,
+              type: type,
+              rate: rate,
               salaryType: Value<SalaryKind>(_salaryKind(row['salaryType'])),
               calcType: Value<SalaryCalcType?>(_calcType(row['calcType'])),
               baseSalaryId: const Value<int?>(null),
@@ -256,22 +289,22 @@ Future<ImportResult> importBackupJson(
               sortOrder: Value<int>(_asIntOrNull(row['sortOrder']) ?? 0),
             ),
           );
+      salaryByKey[salaryKey(name, type, rate)] = newId;
       salaryIdMap[oldId] = newId;
+      addedSalaries++;
       if (oldBase != null) pendingBase[newId] = oldBase;
     }
 
-    // 倍数薪水依赖的基础薪水：第二遍统一更新
     for (final MapEntry<int, int> pair in pendingBase.entries) {
       final int? newBase = salaryIdMap[pair.value];
       if (newBase == null) {
         throw const FormatException('倍数薪水引用的基础薪水在备份里缺失');
       }
-      await (db.update(db.salaries)..where((t) => t.id.equals(pair.key))).write(
-        SalariesCompanion(baseSalaryId: Value<int?>(newBase)),
-      );
+      await (db.update(db.salaries)..where((t) => t.id.equals(pair.key)))
+          .write(SalariesCompanion(baseSalaryId: Value<int?>(newBase)));
     }
 
-    // ---- 3. 工时：salary_id / project_id 全部换成新 ID ---------------------
+    // ---- 3. 工时：同一天 + 同薪水 + 同时长 + 同金额 视为已存在 -------------
     for (final dynamic raw in entryRows) {
       final Map<String, dynamic> row = _asMap(raw, 'entry', allowNull: false)!;
       final int oldSalaryId = _asInt(row['salaryId'], 'entry.salaryId');
@@ -284,72 +317,94 @@ Future<ImportResult> importBackupJson(
       int? newProjectId;
       if (oldProjectId != null) {
         newProjectId = projectIdMap[oldProjectId];
-        if (newProjectId == null) {
-          throw const FormatException('有工时记录找不到对应项目，已整体回滚');
-        }
       }
 
-      await db
-          .into(db.timeEntries)
-          .insert(
+      final DateTime date = _parseDate(row['date']);
+      final int minutes = _asInt(row['durationMinutes'], 'entry.duration');
+      final double amount = _asDouble(row['amount'], 'entry.amount');
+
+      final bool exists = await (db.select(db.timeEntries)..where(
+            (t) =>
+                t.date.equals(date) &
+                t.salaryId.equals(newSalaryId) &
+                t.durationMinutes.equals(minutes) &
+                t.amount.equals(amount),
+          ))
+          .getSingleOrNull() !=
+          null;
+      if (exists) {
+        skipped++;
+        continue;
+      }
+
+      await db.into(db.timeEntries).insert(
             TimeEntriesCompanion.insert(
               salaryId: newSalaryId,
-              date: _parseDate(row['date']),
-              durationMinutes: _asInt(row['durationMinutes'], 'entry.duration'),
-              amount: _asDouble(row['amount'], 'entry.amount'),
+              date: date,
+              durationMinutes: minutes,
+              amount: amount,
               isSettled: Value<bool>(row['isSettled'] as bool? ?? false),
               note: Value<String?>(row['note'] as String?),
               projectId: Value<int?>(newProjectId),
             ),
           );
+      addedEntries++;
     }
 
-    // ---- 4. 补扣 -----------------------------------------------------------
+    // ---- 4. 补扣：同一天 + 同名称 + 同类型 + 同金额 视为已存在 -------------
     for (final dynamic raw in allowanceRows) {
       final Map<String, dynamic> row = _asMap(
         raw,
         'allowance',
         allowNull: false,
       )!;
-      await db
-          .into(db.allowanceDeductions)
-          .insert(
+      final String name = _asString(row['name'], 'allowance.name');
+      final AdjustmentType type = _adjustmentType(row['type']);
+      final double amount = _asDouble(row['amount'], 'allowance.amount');
+      final DateTime date = _parseDate(row['date']);
+
+      final bool exists = await (db.select(db.allowanceDeductions)..where(
+            (t) =>
+                t.name.equals(name) &
+                t.type.equalsValue(type) &
+                t.amount.equals(amount) &
+                t.date.equals(date),
+          ))
+          .getSingleOrNull() !=
+          null;
+      if (exists) {
+        skipped++;
+        continue;
+      }
+
+      await db.into(db.allowanceDeductions).insert(
             AllowanceDeductionsCompanion.insert(
-              name: _asString(row['name'], 'allowance.name'),
-              type: _adjustmentType(row['type']),
-              amount: _asDouble(row['amount'], 'allowance.amount'),
-              date: _parseDate(row['date']),
+              name: name,
+              type: type,
+              amount: amount,
+              date: date,
               isHidden: Value<bool>(row['isHidden'] as bool? ?? false),
             ),
           );
-    }
-
-    // ---- 5. 设置：只恢复主题色，其余键不迁移 ------------------------------
-    for (final dynamic raw in settingRows) {
-      final Map<String, dynamic> row = _asMap(
-        raw,
-        'setting',
-        allowNull: false,
-      )!;
-      final String key = _asString(row['key'], 'setting.key');
-      if (key != 'theme_color') continue;
-      await db
-          .into(db.settingEntries)
-          .insertOnConflictUpdate(
-            SettingEntriesCompanion.insert(
-              key: key,
-              value: row['value'] as String? ?? '',
-            ),
-          );
+      addedAdjustments++;
     }
 
     return ImportResult(
-      salaries: salaryRows.length,
-      timeEntries: entryRows.length,
-      adjustments: allowanceRows.length,
-      projects: projectRows.length,
+      salaries: addedSalaries,
+      timeEntries: addedEntries,
+      adjustments: addedAdjustments,
+      projects: addedProjects,
+      skipped: skipped,
     );
   });
+
+  // 本机没有「当前项目」时默认选第一个，避免恢复后首页空日历。
+  final List<Project> projects = await db.select(db.projects).get();
+  if (projects.isNotEmpty && !projects.any((Project p) => p.isCurrent)) {
+    await db.setCurrentProject(projects.first.id);
+  }
+
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -456,3 +511,4 @@ Future<String> buildBackupJson(AppDatabase db) async {
     }
   }
 }
+

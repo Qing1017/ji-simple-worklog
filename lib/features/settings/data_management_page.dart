@@ -114,8 +114,9 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
       builder: (BuildContext dialogContext) => AlertDialog(
         title: const Text('从云端恢复'),
         content: const Text(
-          '将从云端下载 $kWebDavBackupName，并以「追加模式」导入：'
-          '原有数据不会删除，备份里的记录会重新生成 ID 后插进来。\n\n'
+          '将从云端下载 $kWebDavBackupName，并与本机数据合并：\n\n'
+          '本机已有的记录全部保留，只把备份里多出来的记录补进来；'
+          '薪水按「名称 + 计薪方式 + 费率」、项目按名称复用，工时与补扣按内容去重，不会重复叠加。\n\n'
           '整个过程在一个事务里，失败会整体回滚。',
         ),
         actions: <Widget>[
@@ -139,7 +140,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
       ref.invalidate(appThemeProvider);
       _toast(
         '成功恢复 ${result.total} 条记录'
-        '（薪水 ${result.salaries} · 工时 ${result.timeEntries} · 补扣 ${result.adjustments}）',
+        '（薪水 ${result.salaries} · 工时 ${result.timeEntries} · 补扣 ${result.adjustments}）'
       );
     } on FormatException catch (error) {
       _toast('恢复失败：${error.message}');
@@ -243,8 +244,8 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
       builder: (BuildContext dialogContext) => AlertDialog(
         title: const Text('导入备份'),
         content: const Text(
-          '将以「追加模式」导入：原有数据不会被删除，'
-          '备份里的薪水、工时、补扣会重新生成 ID 后插进来。\n\n'
+          '将与本机数据合并：本机已有记录保留，'
+          '备份里的薪水、工时、补扣按内容去重后补进来。\n\n'
           '整个过程在一个事务里，失败会整体回滚。',
         ),
         actions: <Widget>[
@@ -275,7 +276,8 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
 
       _toast(
         '成功导入 ${result.total} 条记录'
-        '（薪水 ${result.salaries} · 工时 ${result.timeEntries} · 补扣 ${result.adjustments}）',
+        '（薪水 ${result.salaries} · 工时 ${result.timeEntries} · 补扣 ${result.adjustments}）'
+        '${result.skipped == 0 ? '' : '，跳过 ${result.skipped} 条已存在记录'}',
       );
     } on FormatException catch (error) {
       _toast('导入失败：${error.message}');
@@ -515,7 +517,7 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage> {
                   children: <Widget>[
                     _Bullet('JSON 备份包含：薪水、工时、补扣、项目、主题色。'),
                     _Bullet('导入只支持 JSON；CSV 只是表格，无法恢复外键关系。'),
-                    _Bullet('导入是追加模式：原数据保留，新数据重新生成 ID。'),
+                    _Bullet('恢复是合并模式：本机记录保留，备份内容按「同一天 + 同薪水 + 同时长 + 同金额」去重。'),
                     _Bullet('任何一条数据出错，整次导入会回滚，不会出现半份数据。'),
                   ],
                 ),
