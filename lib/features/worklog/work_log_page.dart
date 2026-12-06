@@ -480,6 +480,7 @@ class _DayDetailSection extends ConsumerWidget {
   final DateTime? day;
 
   String _entryLabel(TimeEntry entry, Salary? salary) {
+    if (entry.note?.trim() == '休息') return '休息';
     if (salary == null) {
       return '已删除的薪水 · ${entry.durationMinutes} 分钟';
     }
@@ -595,11 +596,15 @@ class _TimeEntryCard extends ConsumerWidget {
           ),
           const SizedBox(width: 10),
           Text(
-            formatYuan(entry.amount),
+            entry.note?.trim() == '休息'
+                ? '—'
+                : formatYuan(entry.amount),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: primary,
+              color: entry.note?.trim() == '休息'
+                  ? AppTheme.subtitleColor
+                  : primary,
             ),
           ),
         ],
