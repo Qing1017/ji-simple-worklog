@@ -34,7 +34,7 @@ class GlassBottomNav extends StatefulWidget {
     super.key,
     required this.index,
     required this.onTap,
-    this.height = 64,
+    this.height = 56,
     this.items = const <GlassNavItem>[
       GlassNavItem(
         label: '工时',
@@ -79,7 +79,7 @@ class GlassBottomNav extends StatefulWidget {
 class _GlassBottomNavState extends State<GlassBottomNav>
     with TickerProviderStateMixin {
   /// 玻璃球直径。
-  static const double _capsuleHeight = 56.0;
+  static const double _capsuleHeight = 48.0;
 
   /// 移动过程中额外拉宽的量，形成横向椭圆。
   static const double _stretchWidth = 14.0;
@@ -347,28 +347,28 @@ class _NavTab extends StatelessWidget {
         highlightColor: Colors.transparent,
         child: Center(
           child: SizedBox(
-            width: 56,
-            height: 56,
+            width: 48,
+            height: 48,
             child: Stack(
               alignment: Alignment.center,
               children: <Widget>[
                 // Icon 自带光学留白 + Text 行高，几何居中会整体偏下 2~3px
                 Transform.translate(
-                  offset: const Offset(0, -2.5),
+                  offset: const Offset(0, -2),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Icon(
                         selected ? item.activeIcon : item.icon,
-                        size: 22,
+                        size: 20,
                         color: color,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         item.label,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 9.5,
                           height: 1.15,
                           color: color,
                           fontWeight: selected
