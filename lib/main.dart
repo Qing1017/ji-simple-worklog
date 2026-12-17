@@ -6,10 +6,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'features/shell/home_shell.dart';
+import 'features/startup/startup_transition.dart';
 import 'providers/app_theme_provider.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // 沉浸式：内容延伸到状态栏与导航栏之下，系统栏完全透明。
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -22,7 +23,23 @@ void main() {
       systemNavigationBarContrastEnforced: false,
     ),
   );
-  runApp(const ProviderScope(child: WorkLogApp()));
+  // 在 Flutter 首帧前把主题色、当前项目和首页数据预热好。
+  // 等待期间原生启动画面保持显示（与下面的 StartupTransition 首帧视觉一致），
+  // 因此不会出现“默认绿主题 → 用户主题色”和“空日历 → 数据弹出”的闪变。
+  final ProviderContainer container = ProviderContainer();
+  try {
+    await container
+        .read(startupWarmupProvider.future)
+        .timeout(const Duration(milliseconds: 1200));
+  } catch (_) {
+    // 超时/失败也继续启动；StartupTransition 会兜底展示并在数据就绪后揭开。
+  }
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const WorkLogApp(),
+    ),
+  );
 }
 
 class WorkLogApp extends ConsumerWidget {
@@ -75,7 +92,7 @@ class WorkLogApp extends ConsumerWidget {
         ],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
 
-        home: const HomeShell(),
+        home: const StartupTransition(child: HomeShell()),
       ),
     );
   }

@@ -231,7 +231,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
     if (_dragging) return 0;
     final distance = (_to - _from).abs();
     if (distance < 0.01) return 0;
-    return math.sin(_moveT * math.pi) * math.min(distance, 1.5) * 0.35;
+    return math.sin(_moveT * math.pi) * math.min(distance, 1.5) * 0.24;
   }
 
   void _haptic() {
@@ -501,16 +501,22 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
     final fullOpacity = (1 - m * 1.8).clamp(0.0, 1.0);
     final miniOpacity = ((m - 0.35) / 0.65).clamp(0.0, 1.0);
 
-    // Resting capsule: a bit wider than a tab, nearly full height.
-    const inset = 3.0;
-    final restW = math.min(tabWidth * 1.12, barWidth - inset * 2);
-    final restH = h - inset * 2;
+    // Resting capsule: a compact pill centered in the selected tab slot.
+    // Keeps clear breathing room around the icon/label instead of nearly
+    // filling the bar height and bleeding into neighbouring tab slots.
+    const horizontalInset = 3.0;
+    const verticalInset = 7.0;
+    final restW = math.min(tabWidth * 0.78, barWidth - horizontalInset * 2);
+    final restH = math.max(0.0, h - verticalInset * 2);
     final cx = (pos + 0.5) * tabWidth;
-    final restLeft = (cx - restW / 2).clamp(inset, barWidth - inset - restW);
+    final restLeft = (cx - restW / 2).clamp(
+      horizontalInset,
+      barWidth - horizontalInset - restW,
+    );
 
     // Lifted lens: grows beyond the bar and stretches while travelling.
-    final lensW = restW * (1 + 0.3 * lift) + stretch * tabWidth;
-    final lensH = restH * (1 + 0.2 * lift);
+    final lensW = restW * (1 + 0.22 * lift) + stretch * tabWidth;
+    final lensH = restH * (1 + 0.14 * lift);
     final lensRect = Rect.fromCenter(
       center: Offset(restLeft + restW / 2, h / 2),
       width: lensW,
@@ -598,7 +604,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
                           // Resting selection capsule (fades as it lifts).
                           Positioned(
                             left: restLeft,
-                            top: inset,
+                            top: verticalInset,
                             width: restW,
                             height: restH,
                             child: Opacity(
