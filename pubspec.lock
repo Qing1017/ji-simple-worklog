@@ -565,6 +565,13 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "5.1.1"
+  liquid_glass_lens_navbar:
+    dependency: "direct main"
+    description:
+      path: "packages/liquid_glass_lens_navbar"
+      relative: true
+    source: path
+    version: "0.1.0"
   listen:
     dependency: transitive
     description:

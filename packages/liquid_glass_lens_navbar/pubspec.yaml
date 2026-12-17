@@ -1,0 +1,44 @@
+name: liquid_glass_lens_navbar
+description: >-
+  An iOS 26 Liquid Glass bottom navigation bar for Flutter: frosted glass,
+  a refracting liquid lens selection, hide on scroll, and adaptive quality.
+version: 0.1.0
+repository: https://github.com/kenguyenduc/liquid_glass_lens_navbar
+issue_tracker: https://github.com/kenguyenduc/liquid_glass_lens_navbar/issues
+topics:
+  - liquid-glass
+  - bottom-navigation
+  - tab-bar
+  - glassmorphism
+  - ios
+platforms:
+  android:
+  ios:
+screenshots:
+  - description: Liquid Glass navigation bar in light mode.
+    path: doc/screenshots/light.png
+  - description: The selection lifts into a refracting liquid lens while dragging.
+    path: doc/screenshots/lens.png
+  - description: Dark mode with rim refraction and specular highlights.
+    path: doc/screenshots/dark.png
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: LiquidGlassNavBarPlugin
+  shaders:
+    - shaders/liquid_lens.frag

@@ -34,6 +34,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- 液态玻璃导航栏的透镜折射依赖 Impeller 着色器；iQOO 12（骁龙 8 Gen 3 / Adreno 750）
+             支持 Vulkan，这里显式开启，避免个别机型回落到 Skia 后只剩普通模糊胶囊。 -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="true" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
